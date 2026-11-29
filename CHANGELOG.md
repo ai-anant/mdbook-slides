@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Scrollable slides.** A slide taller than the screen is now readable from
+  the keyboard: Down/Space scroll it (Space moves most of a screen, like
+  paging), Up/Shift+Space scroll back, and the slide changes only once its
+  bottom/top edge is reached. ArrowLeft/ArrowRight always change slides.
+  Re-entering a slide starts at its top. While content remains below the fold,
+  the slide's bottom edge fades as a keep-scrolling cue (`.has-more`). Keys are
+  ignored while typing in a text field or with Ctrl/Alt/Meta held.
+- **`cols-middle`** for `<div class="cols">`: centre the columns vertically
+  (e.g. steps beside a screenshot). Default stays top-aligned.
+- **Theming hooks.** The deck's position is exposed as a `--slide-progress`
+  custom property (0–100%) on `<html>`; a slide with content below the fold
+  carries `.has-more` so CSS can add its own scroll cue.
+
+### Changed
+- Slide children keep their natural height in the scrolling flex column
+  (`flex-shrink: 0`) and use `border-box` sizing, so padded children (lists,
+  blockquotes, tables) no longer grow a horizontal scrollbar by their own
+  padding.
+- Block spacing now comes from the flex `gap` alone (vertical margins on
+  non-heading blocks are zeroed; they used to stack on top of the gap). Print
+  restores the rhythm as margins, since print lays slides out as blocks that
+  may split across pages. Loose-list items no longer render smaller than tight
+  items when a theme sizes `p` explicitly (`font-size: inherit`).
+- The deck honours mdBook's `--menu-bar-height` and the dynamic viewport
+  (`100dvh`), so the deck fills the screen on phones with collapsing URL bars.
+- Wide tables on narrow screens scroll sideways inside the slide instead of
+  squeezing every cell to a few characters.
+
+### Fixed
+- The deck container no longer overlays the chapter pill at the bottom of a
+  scrolled slide, and scrolling cannot chain from a slide's edge to the page
+  (`overscroll-behavior: contain`).
+- **Sidebar highlight on decks.** mdBook's toc.js always highlighted the
+  deck's *last* heading (hidden slides report position 0); the visible slide's
+  first heading is highlighted instead, corrected whenever toc.js re-runs.
+- **Print: decks preceded by an injected `<script>`.** Another preprocessor
+  (e.g. a per-page widget) inserts a `<script>` between the chapter title and
+  the deck, which defeated the rules hiding the redundant title page and its
+  break `<div>`; those shapes are now covered.
+- **Print: consecutive decks.** Two slide chapters back to back share the same
+  named `slide` page and merged into one page sequence; every deck now starts
+  on a fresh page.
+- Long URLs/identifiers inside table cells wrap instead of widening the table.
+
 ## [0.4.0] - 2026-09-01
 
 ### Added

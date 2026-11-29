@@ -122,10 +122,19 @@ No external runtime, no CDN, no framework. The slideshow is pure HTML/CSS/JS emb
 
 | Key | Action |
 |-----|--------|
-| Right / Down / Space | Next slide |
-| Left / Up | Previous slide |
+| Right | Next slide |
+| Left | Previous slide |
+| Down / Space | Scroll the slide; next slide once its bottom edge is reached |
+| Up / Shift+Space | Scroll the slide; previous slide once its top edge is reached |
 | Right on last slide | Navigate to next chapter |
 | Left on first slide | Navigate to previous chapter |
+
+A slide taller than the screen **scrolls first**: the vertical keys move
+through its content and only change slides at the slide's top/bottom edge
+(ArrowLeft/ArrowRight always change slides). Keys are ignored while typing in a
+text field or combined with Ctrl/Alt/Meta, and a slide you re-enter starts at
+its top. While content remains below the fold, the slide's bottom edge fades as
+a keep-scrolling cue.
 
 You can also **click (or tap) the left/right edge** of a slide to go back or
 forward — each side shows a faint arrow cue (`‹` / `›`) that brightens on hover,
@@ -197,8 +206,19 @@ For side-by-side content, wrap two `<div>`s in a `<div class="cols">`:
 Leave a blank line around the inner content so CommonMark still parses it as
 markdown (a raw `<div>` block runs until the next blank line). The default is an
 even split; use `class="cols cols-1-2"` or `class="cols cols-2-1"` to weight one
-side. Columns stack to a single column on narrow screens and are re-asserted
-side-by-side when printing.
+side, and add `cols-middle` to centre the columns vertically. Columns stack to a
+single column on narrow screens and are re-asserted side-by-side when printing.
+
+### Theming hooks
+
+Themes can restyle decks without touching the shipped CSS:
+
+- Layout metrics are exposed as `--slide-*` custom properties (padding, gap,
+  type sizes, column widths — see the top of `assets/slides.css`).
+- The deck's position is exposed as `--slide-progress` (0–100%) on
+  `<html>`, e.g. for a progress line in a fixed footer.
+- A slide with content below the fold carries `.has-more` (removed at the
+  end), so CSS can add a keep-scrolling cue.
 
 ## Print / PDF
 
@@ -207,6 +227,7 @@ The included print CSS ensures presentations render properly when printed or exp
 - Each slide becomes its own **landscape** page
 - Regular chapters remain **portrait**
 - A slide taller than the page splits across pages instead of being clipped
+- Consecutive slide chapters each start on a fresh page
 - Long URLs, paths, and command lines wrap rather than running off the edge
 - Speaker notes hidden
 - Navigation controls hidden

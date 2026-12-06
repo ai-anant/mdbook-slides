@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-06
+
 ### Added
 - **Scrollable slides.** A slide taller than the screen is now readable from
   the keyboard: Down/Space scroll it (Space moves most of a screen, like
@@ -35,6 +37,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`100dvh`), so the deck fills the screen on phones with collapsing URL bars.
 - Wide tables on narrow screens scroll sideways inside the slide instead of
   squeezing every cell to a few characters.
+
+### Security
+- **Dependency bump: `pulldown-cmark` 0.13.4 → 0.13.6** (RUSTSEC-2026-0414,
+  RUSTSEC-2026-0433, both high severity) and `anyhow` 1.0.102 → 1.0.105
+  (RUSTSEC-2026-0190). Patch-level bumps within the existing version ranges;
+  no API changes.
 
 ### Fixed
 - The deck container no longer overlays the chapter pill at the bottom of a
@@ -130,7 +138,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Initial public release.
 
-[Unreleased]: https://github.com/anantshri/mdbook-slides/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/anantshri/mdbook-slides/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/anantshri/mdbook-slides/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/anantshri/mdbook-slides/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/anantshri/mdbook-slides/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/anantshri/mdbook-slides/compare/v0.1.1...v0.2.0

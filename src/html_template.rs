@@ -306,8 +306,62 @@ const SLIDESHOW_JS: &str = r#"document.addEventListener('DOMContentLoaded', func
   var m = document.querySelector('#content main') || document.querySelector('main');
   if (m) { m.style.padding = '0'; m.style.maxWidth = 'none'; }
 
+  function reducedMotion() {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  // A slide taller than the screen scrolls; .has-more lets CSS fade its bottom
+  // edge as a "keep scrolling" cue while content remains below the fold.
+  function updateMore(slide) {
+    if (!slide) return;
+    var more = slide.scrollTop + slide.clientHeight < slide.scrollHeight - 4;
+    slide.classList.toggle('has-more', more);
+  }
+
+  // Deck position as a custom property (0-100%), for themes that want a
+  // progress line: `width: var(--slide-progress)`.
+  function updateProgress() {
+    document.documentElement.style.setProperty(
+      '--slide-progress', ((current + 1) / slides.length * 100) + '%');
+  }
+
+  // mdBook's toc.js highlights the last heading above the top of the viewport.
+  // Hidden slides are display:none, so every heading of the deck reports a
+  // position of 0 and toc.js always lands on the deck's last heading. Highlight
+  // the active slide's first heading instead. toc.js re-runs on its own
+  // schedule (load, scroll, resize, after building the sidebar), so re-correct
+  // whenever the sidebar changes; only a mismatch writes, so no loop.
+  function syncSidebarHeader() {
+    var heading = slides[current] ? slides[current].querySelector('h1[id], h2[id], h3[id]') : null;
+    var href = heading ? '#' + heading.id : null;
+    document.querySelectorAll('.header-in-summary').forEach(function(a) {
+      var want = href !== null && a.getAttribute('href') === href;
+      if (a.classList.contains('current-header') !== want) {
+        a.classList.toggle('current-header', want);
+      }
+    });
+  }
+
+  function watchSidebar() {
+    var sidebar = document.getElementById('mdbook-sidebar') || document.querySelector('.sidebar');
+    if (!sidebar || !window.MutationObserver) return;
+    new MutationObserver(function() { syncSidebarHeader(); }).observe(sidebar, {
+      subtree: true, childList: true, attributes: true, attributeFilter: ['class'],
+    });
+  }
+
+  // Pending smooth-scroll target for the active slide: while one is still
+  // settling (600ms), the next step is measured from where it is headed so
+  // quick repeated presses add up instead of cancelling each other.
+  var lastScroll = { target: null, at: 0 };
+
   function show(n) {
     slides[current].classList.remove('active');
+    // Re-entering a slide starts at its top, so keyboard position does not
+    // depend on the path taken to get there.
+    slides[current].scrollTop = 0;
+    // The pending scroll target belonged to the slide being left.
+    lastScroll.target = null;
     current = n;
     slides[current].classList.add('active');
     progress.textContent = (current + 1) + ' / ' + slides.length;
@@ -315,6 +369,9 @@ const SLIDESHOW_JS: &str = r#"document.addEventListener('DOMContentLoaded', func
     // replaceState avoids history spam and the scroll jump a bare hash set
     // would cause (there is no element with id="slide-N").
     history.replaceState(null, '', '#slide-' + (current + 1));
+    updateProgress();
+    updateMore(slides[current]);
+    syncSidebarHeader();
   }
 
   // Choose the starting slide: an explicit #slide-N in the URL wins (deep
@@ -384,13 +441,65 @@ const SLIDESHOW_JS: &str = r#"document.addEventListener('DOMContentLoaded', func
   if (prevBtn) prevBtn.addEventListener('click', function() { goPrev(); });
   if (nextBtn) nextBtn.addEventListener('click', function() { goNext(); });
 
+  // Guard: while typing in a field or running a modifier shortcut, never
+  // scroll a slide or change slides.
+  function isEditable(el) {
+    if (!el) return false;
+    var tag = el.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+  }
+
+  // Scroll-first vertical navigation. A slide taller than the screen is read
+  // with ArrowDown/ArrowUp (a few lines) and Space/Shift+Space (most of a
+  // screen, like paging); the slide changes only at its top/bottom edge.
+  // ArrowLeft/ArrowRight always change slides.
+  function scrollStep(slide, delta) {
+    var maxTop = slide.scrollHeight - slide.clientHeight;
+    var now = Date.now();
+    var from = lastScroll.target != null && now - lastScroll.at < 600
+      ? lastScroll.target : slide.scrollTop;
+    lastScroll.target = Math.max(0, Math.min(maxTop, from + delta));
+    lastScroll.at = now;
+    slide.scrollTo({ top: lastScroll.target, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }
+
   document.addEventListener('keydown', function(e) {
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' &&
+        e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== ' ') return;
+    if (isEditable(e.target) || e.ctrlKey || e.altKey || e.metaKey) {
+      e.stopPropagation();
+      return;
+    }
+    if (e.key === 'ArrowRight') { if (goNext()) e.preventDefault(); return; }
+    if (e.key === 'ArrowLeft') { if (goPrev()) e.preventDefault(); return; }
+    var slide = slides[current];
+    if (!slide) return;
+    var maxTop = slide.scrollHeight - slide.clientHeight;
+    var now = Date.now();
+    var from = lastScroll.target != null && now - lastScroll.at < 600
+      ? lastScroll.target : slide.scrollTop;
+    var down = e.key === 'ArrowDown' || (e.key === ' ' && !e.shiftKey);
+    var canScroll = down ? from < maxTop - 2 : from > 2;
+    if (canScroll) {
+      scrollStep(slide, (down ? 1 : -1) * (e.key === ' ' ? slide.clientHeight * 0.85 : 120));
+      e.preventDefault();
+      e.stopPropagation();
+    } else if (down) {
       if (goNext()) e.preventDefault();
-    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-      if (goPrev()) e.preventDefault();
+    } else if (goPrev()) {
+      e.preventDefault();
     }
   });
+
+  // Keep the bottom-fade cue current while the active slide scrolls.
+  slides.forEach(function(s) {
+    s.addEventListener('scroll', function() { updateMore(s); }, { passive: true });
+  });
+  window.addEventListener('resize', function() { updateMore(slides[current]); });
+  watchSidebar();
+  updateProgress();
+  updateMore(slides[current]);
+  syncSidebarHeader();
 });"#;
 
 #[cfg(test)]
@@ -461,6 +570,21 @@ mod tests {
         // Read side: an explicit #slide-N in the URL sets the starting slide.
         assert!(SLIDESHOW_JS.contains("location.hash"));
         assert!(SLIDESHOW_JS.contains("#slide-(\\d+)"));
+    }
+
+    #[test]
+    fn test_slideshow_js_scrollable_slides() {
+        // Vertical keys scroll a tall slide before changing slides.
+        assert!(SLIDESHOW_JS.contains("scrollTo"));
+        assert!(SLIDESHOW_JS.contains("has-more"));
+        // Shift+Space goes back, mirroring Space going forward.
+        assert!(SLIDESHOW_JS.contains("shiftKey"));
+        // Typing in a field never changes slides.
+        assert!(SLIDESHOW_JS.contains("isContentEditable"));
+        // The sidebar's header highlight follows the visible slide.
+        assert!(SLIDESHOW_JS.contains("current-header"));
+        // Deck position is exposed for themes.
+        assert!(SLIDESHOW_JS.contains("--slide-progress"));
     }
 
     #[test]
